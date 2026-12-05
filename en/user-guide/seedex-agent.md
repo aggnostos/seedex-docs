@@ -23,6 +23,7 @@ are not available over Link.
 ### Server-wide actions
 
 * `sdx firewall setup` configures the firewall for the ports in use, and `sdx firewall status` shows the firewall.
+* `sdx ip-sync` writes the current server IP into the VPN client configs after the address changes. Keys and ports stay the same. A router gets the new configs at the next sync if its link URL still reaches the server. Proxy configs need no update: they take the address at export.
 * `sdx version` prints the installed agent version.
 
 ## VPN
