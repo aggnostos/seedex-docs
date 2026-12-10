@@ -9,7 +9,7 @@ This page describes the `sdx` command on the router and the LuCI app.
 * `sdx` shows the status of the router.
 * `sdx <service>` shows the status of one service.
 * `sdx <service> <action>` runs one action on one service.
-* `sdx <action>` runs the same action on every service that has it.
+* `sdx start`, `stop`, `restart`, `changes`, `apply`, `revert`, and `logs` cover every service. Other service actions need a service name.
 * `sdx <service> help` lists the actions of a service.
 
 ### Apply changes
@@ -18,7 +18,7 @@ Changes that you make with `sdx`—adding, removing, enabling, updating, and cha
 
 * `sdx apply` saves the pending changes and restarts the affected services.
 * `sdx revert` drops the pending changes.
-* `sdx changes` shows the pending changes.
+* `sdx changes` shows which entries and settings have changed, without their values.
 
 Each of these works on one service (`sdx vpn apply`) or on all services. Until you apply them, the services run on the saved config: a `restart` leaves the pending changes out, while a reboot drops them. `sdx` keeps them apart from plain UCI, so `uci changes` doesn't list them.
 
@@ -28,13 +28,15 @@ In LuCI, each Seedex page shows its pending changes with **Apply** and **Revert*
 
 ### Address entries
 
-Entries—VPN and proxy configs, and router rules—are addressed by name or by their number in the `show` list. The `show`, `enable`, `disable`, and `remove` actions accept several entries at once.
+Entries—VPN and proxy configs, and router rules—are addressed by name. The `show`, `enable`, `disable`, and `remove` actions accept several entries at once.
 
 ### Actions of every service
 
-* `sdx <service> start`, `stop`, and `restart` control the service. Without a service, `sdx restart` stops all four services and starts them in order: DNS, the tunnels, and then the router.
+* `sdx <service> start`, `stop`, and `restart` control the service. Without a service, `sdx restart` stops all four services and starts them in order: DNS, the tunnels, and then the router. Each service reports its outcome on a line of its own, such as `vpn: started`; a disabled service is skipped. The command fails if any service does.
 * `sdx <service> enable` and `disable` keep the service on or off across reboots. `disable` also stops the service, and `enable` also starts it. With an entry name after the action, the action applies to the entry instead.
 * `sdx <service> changes`, `apply`, and `revert` work as described in [Apply changes](#apply-changes).
+* `sdx <service> logs` shows the log of one service. Add `-f` to follow it.
+* `sdx <service> reset` asks for confirmation. Pass `--yes` or `-y` to skip the prompt in scripts. DNS and Link have no `reset`.
 
 ### Router-wide actions
 
@@ -52,7 +54,7 @@ Entries—VPN and proxy configs, and router rules—are addressed by name or by 
 
     The configs are a snapshot: run the command again with `--force` to pick up what the panel has changed. Servers the panel has dropped stay on the router; remove them with `sdx proxy remove`.
   * Not supported in links: Shadowsocks plugins, VMess header obfuscation, Hysteria port ranges, and `pinSHA256`. Links for TLS protocols usually carry `insecure=1`, which skips certificate checks; a sing-box `.json` with the certificate is the safer form.
-* `sdx logs` shows the Seedex lines of the system log. Arguments are passed to `logread`, so `sdx logs -f` follows the log.
+* `sdx logs` shows the Seedex lines of the system log, and `sdx logs -f` follows them. Use `logread` for detailed filtering.
 * `sdx version` shows the installed package version.
 
 ## VPN
@@ -60,11 +62,11 @@ Entries—VPN and proxy configs, and router rules—are addressed by name or by 
 The VPN service runs WG and AWG tunnels. Each config is a tunnel of its own: a `.conf` with AWG obfuscation parameters comes up on an `awg` interface, a plain WG `.conf` on a `wg` interface. The router probes all of them and routes through the fastest live tunnel. Traffic enters a tunnel only through the router service, so starting VPN also starts the router and DNS services when they aren't running.
 
 * `sdx vpn` shows whether the service runs and lists every config. `[*]` marks the config that carries traffic. Reachable configs show their RTT, and a config taken out of the overlay is marked `reserved`.
-* `sdx vpn show [#|name ...]` lists the configs with their tunnel interface and file, or shows the named configs with their contents.
-* `sdx vpn enable <#|name ...>` and `disable` switch configs on or off without removing them.
-* `sdx vpn remove <#|name ...>` removes configs. Their files are deleted at the next start.
+* `sdx vpn show [<name> ...]` lists the configs with their tunnel interface and file, or shows the named configs with their contents.
+* `sdx vpn enable <name> ...` and `disable` switch configs on or off without removing them.
+* `sdx vpn remove <name> ...` removes configs. Their files are deleted at the next start.
 * `sdx vpn export` prints every config in a form that `sdx import` accepts.
-* `sdx vpn reset` stops the service and drops every config with its files.
+* `sdx vpn reset [--yes]` stops the service and drops every config with its files.
 * `sdx vpn config` prints the settings. `get <key>` reads one, `set <key>=<value> ...` changes them:
   * `mtu`: The tunnel MTU, `auto` by default. `auto` takes the uplink MTU toward the server less the tunnel overhead: 1420 on an ordinary 1500 uplink, 1412 on PPPoE. An AWG config with `S4` loses that padding too. A number sets the MTU for every tunnel.
 
@@ -74,12 +76,12 @@ The VPN service runs WG and AWG tunnels. Each config is a tunnel of its own: a `
 
 The proxy service runs one sing-box instance that gives every config its own tunnel interface: `proxy0`, `proxy1`, and so on. The router treats them like the VPN tunnels — it probes each one, routes through the fastest, and pins a rule to any of them. A seedex-agent server's config carries all its protocols. Inside, sing-box measures them by URL test and keeps the interface on the fastest, while the router sees the config as one tunnel: the watchdog records the RTT through its interface, and `priority`, `reserve`, and `iface=` apply to it as a whole. Any config with several outbounds works the same way. Names are resolved by the router's DNS service. As with VPN, starting the proxy also starts the router and DNS services when they aren't running.
 
-* `sdx proxy` shows whether the service runs and lists every config with its RTT. `[*]` marks the config that carries traffic, `reserved` a config taken out of the overlay. For a config with several protocols, the parentheses after the name hold the one sing-box sends the traffic through right now, for example `ger1-proxy (vless)`.
-* `sdx proxy show [#|name ...]` lists the configs with their files, or shows the named configs with their outbounds.
-* `sdx proxy enable <#|name ...>` and `disable` switch configs on or off. sing-box is rebuilt from the enabled configs at the next restart.
-* `sdx proxy remove <#|name ...>` removes configs. Their files are deleted at the next start.
+* `sdx proxy` shows whether the service runs and lists every config with its RTT. `[*]` marks the config that carries traffic, `reserved` a config taken out of the overlay. For a config with several protocols, the parentheses after the name hold the one sing-box sends the traffic through right now, for example `proxy (vless)`.
+* `sdx proxy show [<name> ...]` lists the configs with their files, or shows the named configs with their outbounds.
+* `sdx proxy enable <name> ...` and `disable` switch configs on or off. sing-box is rebuilt from the enabled configs at the next restart.
+* `sdx proxy remove <name> ...` removes configs. Their files are deleted at the next start.
 * `sdx proxy export` prints every config in a form that `sdx import` accepts.
-* `sdx proxy reset` stops the service and drops every config with its files.
+* `sdx proxy reset [--yes]` stops the service and drops every config with its files.
 * `sdx proxy config` prints the settings. `get <key>` reads one, `set <key>=<value> ...` changes them:
   * `log_level`: The sing-box verbosity: `error`, `warn`, `info`, `debug`, or `trace`.
   * `urltest_interval`: How often sing-box re-measures the protocols inside a config, for example `1m`. It fetches the router's `watchdog_url` to do so.
@@ -103,7 +105,7 @@ A rule matches either destinations or devices, never both. Device rules win over
 `iface=<config>` pins an `overlay` rule to one tunnel, named after its VPN or proxy config, instead of the fastest one. Pinned rules are matched before the rest; only a device rule of type `direct` comes first. When the watchdog finds that tunnel unreachable, the rule's traffic follows the overlay's default route until it answers again, and the kill switch still applies. A pinned tunnel stays in the overlay pool unless `reserve` takes it out:
 
 ```sh
-sdx router add work type=overlay iface=ger1-awg-router domain=intranet.example.com
+sdx router add work type=overlay iface=awg-router domain=intranet.example.com
 sdx router update work iface=
 ```
 
@@ -156,17 +158,17 @@ sdx router add youtube-ip type=overlay list_url='https://iplist.opencck.org/?for
 ### Commands
 
 * `sdx router` shows whether the service runs, the routing mode, the kill switch, the watchdog mode, and the rules.
-* `sdx router show [#|name ...]` lists the rules, or shows every field of the named rules.
+* `sdx router show [<name> ...]` lists the rules, or shows every field of the named rules.
 * `sdx router add <name> type=... [matchers]` adds a rule.
-* `sdx router update <#|name> ...` changes a rule. It accepts `type=`, `name=`, `iface=`, `dns=`, and the list options, and edits the matcher lists `domain`, `ip`, `client_mac`, and `client_ip`:
+* `sdx router update <name> ...` changes a rule. It accepts `type=`, `name=`, `iface=`, `dns=`, and the list options, and edits the matcher lists `domain`, `ip`, `client_mac`, and `client_ip`:
   * `domain=<values>` replaces the list. An empty `domain=` empties it.
   * `add-domain=` adds to the list.
   * `del-domain=` removes from the list.
   * The same forms work for `ip`, `client_mac`, and `client_ip`.
-* `sdx router enable <#|name ...>` and `disable` switch rules on or off.
-* `sdx router remove <#|name ...>` removes rules.
+* `sdx router enable <name> ...` and `disable` switch rules on or off.
+* `sdx router remove <name> ...` removes rules.
 * `sdx router export` prints the rules as JSON that `sdx import` accepts.
-* `sdx router reset` stops the service and drops every rule.
+* `sdx router reset [--yes]` stops the service and drops every rule.
 * `sdx router config` prints the settings. `get <key>` reads one, `set <key>=<value> ...` changes them:
   * `default_route`: Where unmatched traffic goes: `overlay` or `direct`.
   * `kill_switch`: `1` blocks traffic that is meant for the overlay when no overlay tunnel is up. `0` lets that traffic out through the provider in the clear.
@@ -220,12 +222,13 @@ Treat a router token as full access to the server's VPN and proxy services. One 
 
 * `sdx link` lists every link: whether the last sync succeeded, the URL, how many configs the link manages, and when it last synced.
 * `sdx link add <name> <url> <token> <fingerprint>` pairs with a server. `sdx link add <router>` on the server prints the exact command. The fingerprint pins the server's certificate, and the token identifies the router. When the server offers configs, the command continues with `sdx link select` so that you can pick the ones to import.
-* `sdx link show <name>` lists what the server offers. `[*]` marks the configs that the router has imported.
+* `sdx link show [<name> ...]` shows the links saved on the router, without their tokens.
+* `sdx link offers <name>` lists what the server offers. `[*]` marks the configs that the router has imported.
 * `sdx link select <name> [<config> ... | --all | --none]` chooses which of the offered configs to import. Without arguments, the command opens a menu: move with the arrow keys, toggle a config with Space, select all with `a`, clear with `n`, confirm with Enter, or cancel with `q`. With names, the command selects those configs. `--all` imports everything that the server offers, including configs added later. `--none` clears the selection without the menu, for scripts. The choice is kept. Deselected configs are removed and selected configs are added as pending changes, which `sdx apply` saves and applies. Nothing is imported until you select something.
 * `sdx link sync [<name>]` pulls the configs for one link or for all enabled links. Changed configs are replaced, added configs are imported, dropped configs are removed, and the services that changed are restarted.
 * `sdx link disable <name>` pauses sync for a link and removes the configs it delivered. The pairing and the config selection stay. Cron and bulk sync skip the link. While it is paused, sync by name, config selection, and requests to the server through CLI or LuCI ask you to enable the link first. The link list shows it as disabled.
 * `sdx link enable <name>` lifts the pause and syncs the link right away, importing the selected configs again.
-* `sdx link <name> [<command> ...]` runs an allowed server `sdx` command. For example, `sdx link agent` shows the server's status, `sdx link agent vpn add phone` adds a client, and `sdx link agent proxy add vless 443` adds a protocol. When a command changes the configs, the router syncs right away. The server accepts status, `help`, `version`, and global `start`, `stop`, or `restart`; for `vpn` and `proxy`, it also accepts `config`, `rotate`, `add`, and `remove`. Its own `link` and `firewall` commands stay out of reach.
+* `sdx link run <name> [<command> ...]` runs an allowed server `sdx` command. For example, `sdx link run agent` shows the server's status, `sdx link run agent vpn add awg phone` adds a client, and `sdx link run agent proxy add vless 443` adds a protocol. When a command changes the configs, the router syncs right away. The server accepts status, `help`, `version`, and global `start`, `stop`, or `restart`; for `vpn` and `proxy`, it also accepts `config`, `rotate`, `add`, and `remove`. Its own `link` and `firewall` commands stay out of reach. Before a remote `rotate`, the router asks for confirmation; in a script, pass `--yes` right after the action: `sdx link run agent vpn rotate --yes awg`. It needs both the router and the server updated.
 * `sdx link remove <name>` unpairs and drops every config that the link delivered.
 
 ## LuCI

@@ -107,7 +107,7 @@ wget -O - https://feed.seedex.net/install.sh | sh
 
    Команда сохраняет конфиги и запускает сервисы: поднимаются туннели, вместе с ними стартуют Router и DNS.
 
-Дальше роутер забирает конфиги с сервера сам, а `sdx link agent ...` запускает `sdx` сервера с роутера.
+Дальше роутер забирает конфиги с сервера сам, а `sdx link run agent ...` запускает `sdx` сервера с роутера.
 
 ### Проверьте статус
 
@@ -116,7 +116,7 @@ wget -O - https://feed.seedex.net/install.sh | sh
 ```
 Uplink:
   [*] Internet                 118 ms
-  [*] Overlay (ger1-proxy)     286 ms
+  [*] Overlay (proxy)          286 ms
 
 [*] Router:
   Routing:      overlay
@@ -128,12 +128,12 @@ Uplink:
 
 [*] VPN:
   Configs:
-    [ ] ger1-awg-router    362 ms
-    [ ] ger1-wg-router     324 ms
+    [ ] awg-router         362 ms
+    [ ] wg-router          324 ms
 
 [*] Proxy:
   Configs:
-    [*] ger1-proxy (vless) 286 ms
+    [*] proxy (vless)      286 ms
 
 [*] DNS:
   Upstream:   encrypted
@@ -151,7 +151,7 @@ Link:
 
 Если роутер не маршрутизирует трафик:
 
-* `sdx logs` показывает логи сервисов.
+* `sdx logs` показывает логи сервисов, `sdx logs -f` следит за ними.
 * `sdx restart` перезапускает сервисы в правильном порядке.
 
 ## LuCI

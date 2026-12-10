@@ -107,7 +107,7 @@ Skip to [Check the status](#check-the-status). Several configs are fine: the rou
 
    The command saves the configs and starts the services: the tunnels come up, and the router and DNS services start with them.
 
-From then on, the router pulls the configs from the server by itself, and `sdx link agent ...` runs the server's `sdx` from the router.
+From then on, the router pulls the configs from the server by itself, and `sdx link run agent ...` runs the server's `sdx` from the router.
 
 ### Check the status
 
@@ -116,7 +116,7 @@ Run `sdx`:
 ```
 Uplink:
   [*] Internet                 118 ms
-  [*] Overlay (ger1-proxy)     286 ms
+  [*] Overlay (proxy)          286 ms
 
 [*] Router:
   Routing:      overlay
@@ -128,12 +128,12 @@ Uplink:
 
 [*] VPN:
   Configs:
-    [ ] ger1-awg-router    362 ms
-    [ ] ger1-wg-router     324 ms
+    [ ] awg-router         362 ms
+    [ ] wg-router          324 ms
 
 [*] Proxy:
   Configs:
-    [*] ger1-proxy (vless) 286 ms
+    [*] proxy (vless)      286 ms
 
 [*] DNS:
   Upstream:   encrypted
@@ -151,7 +151,7 @@ The **Uplink** section shows the tunnel that carries the traffic. A running serv
 
 If the router doesn't route traffic, use:
 
-* `sdx logs` to see the service logs.
+* `sdx logs` to see the service logs, `sdx logs -f` to follow them.
 * `sdx restart` to restart services in the right order.
 
 ## LuCI
